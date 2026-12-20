@@ -35,6 +35,46 @@
             background-color: #eef2f7;
             color: #0f172a;
         }
+        /* Tema claro completo: neutraliza fundos escuros fixos e reforça contraste em todos os módulos. */
+        html:not(.dark) body {
+            background-color: #eef2f7;
+            color: #172033;
+        }
+        html:not(.dark) body [class*="bg-[#"],
+        html:not(.dark) body [class*="bg-slate-950"],
+        html:not(.dark) body [class*="bg-slate-900"],
+        html:not(.dark) body [class*="bg-slate-800"],
+        html:not(.dark) body [class*="bg-[#0"],
+        html:not(.dark) body [class*="bg-[#1"] {
+            background-color: #ffffff !important;
+            background-image: none !important;
+        }
+        html:not(.dark) body [class*="text-white"],
+        html:not(.dark) body [class*="text-slate-100"],
+        html:not(.dark) body [class*="text-slate-200"],
+        html:not(.dark) body [class*="text-slate-300"],
+        html:not(.dark) body [class*="text-slate-400"] {
+            color: #243247 !important;
+        }
+        html:not(.dark) body input:not([type="checkbox"]):not([type="radio"]),
+        html:not(.dark) body select,
+        html:not(.dark) body textarea {
+            background-color: #ffffff !important;
+            color: #172033 !important;
+            border-color: #94a3b8 !important;
+        }
+        html:not(.dark) body input::placeholder,
+        html:not(.dark) body textarea::placeholder {
+            color: #64748b !important;
+            opacity: 1;
+        }
+        html:not(.dark) body [class*="border-slate-"] {
+            border-color: #cbd5e1 !important;
+        }
+        html:not(.dark) body .samu-credits-bar {
+            background: #e2e8f0 !important;
+            color: #172033 !important;
+        }
         .ops-uppercase {
             text-transform: uppercase;
         }
@@ -319,7 +359,10 @@
                             <input id="tarm-solicitante" type="text" required placeholder="EX: MARIA DA SILVA (ESPOSA)" class="ops-uppercase w-full px-3 py-2.5 rounded-xl bg-[#070d18] border border-slate-700 text-sm text-white" />
                         </div>
                         <div>
-                            <label class="block text-[11px] font-mono font-bold text-slate-300 uppercase mb-1">Nome do Paciente *</label>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <label class="block text-[11px] font-mono font-bold text-slate-300 uppercase">Nome do Paciente *</label>
+                                <button type="button" onclick="setTarmPatientUnknown()" class="px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-[10px] font-extrabold">Não informado</button>
+                            </div>
                             <input id="tarm-nome" type="text" required placeholder="EX: JOSÉ DA SILVA" class="ops-uppercase w-full px-3 py-2.5 rounded-xl bg-[#070d18] border border-slate-700 text-sm text-white" />
                         </div>
                     </div>
@@ -1235,7 +1278,14 @@
             let maxSeq = 0; occurrences.forEach(o => { const id = String(o.id || ''); if (id.startsWith(prefix)) { const n = parseInt(id.slice(prefix.length), 10); if (!Number.isNaN(n) && n > maxSeq) maxSeq = n; } });
             return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
         }
-        function renderMunicipalitySelect() { const sel = document.getElementById('tarm-municipio'); if (!sel) return; const active = municipalities.filter(m => m.active !== false); sel.innerHTML = active.map(m => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join(''); }
+        function renderMunicipalitySelect() {
+            const sel = document.getElementById('tarm-municipio');
+            if (!sel) return;
+            const previousValue = sel.value;
+            const active = municipalities.filter(m => m.active !== false);
+            sel.innerHTML = active.map(m => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join('');
+            if (active.some(m => String(m.name) === String(previousValue))) sel.value = previousValue;
+        }
 
         function fillMockCall() {
             setTarmEditMode('');
@@ -1248,6 +1298,12 @@
             const munSel = document.getElementById('tarm-municipio'); if (Array.from(munSel.options).some(o => o.value === s.mun)) munSel.value = s.mun;
             document.getElementById('tarm-origem').value = s.origem; document.getElementById('tarm-logradouro').value = s.log; document.getElementById('tarm-bairro').value = s.bairro; document.getElementById('tarm-referencia').value = s.ref; document.getElementById('tarm-queixa').value = s.queixa;
             const r = document.querySelector(`input[name="tarm-motivo"][value="${s.motivo}"]`); if (r) r.checked = true;
+        }
+        function setTarmPatientUnknown() {
+            const patientInput = document.getElementById('tarm-nome');
+            if (!patientInput) return;
+            patientInput.value = 'NÃO INFORMADO';
+            patientInput.dispatchEvent(new Event('input', { bubbles: true }));
         }
         function hasTarmDraftContent() { const ids = ['tarm-telefone', 'tarm-solicitante', 'tarm-nome', 'tarm-idade', 'tarm-logradouro', 'tarm-bairro', 'tarm-referencia', 'tarm-queixa']; return ids.some(id => String((document.getElementById(id)?.value) || '').trim() !== ''); }
         function setTarmEditMode(occId = '') { const editInput = document.getElementById('tarm-edit-id'), banner = document.getElementById('tarm-edit-banner'), proto = document.getElementById('tarm-edit-proto'), cancelBtn = document.getElementById('btn-tarm-cancel-edit'), submitBtn = document.getElementById('btn-tarm-submit'), isEditing = Boolean(occId); if (editInput) editInput.value = occId || ''; if (banner) banner.classList.toggle('hidden', !isEditing); if (proto) proto.textContent = occId || '#SAMU'; if (cancelBtn) cancelBtn.classList.toggle('hidden', !isEditing); if (submitBtn) submitBtn.innerHTML = isEditing ? '<i class="fa-solid fa-floppy-disk"></i><span>Salvar Alterações no Médico</span>' : '<i class="fa-solid fa-paper-plane"></i><span>Transferir para Médico Regulador</span>'; }
