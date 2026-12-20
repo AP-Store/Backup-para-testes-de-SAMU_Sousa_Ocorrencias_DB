@@ -607,6 +607,11 @@
                         <span class="px-3 py-1 rounded-lg bg-sky-950/80 border border-sky-500/40 text-sky-300">EM MISSÃO: <span id="radio-mission-count">0</span></span>
                     </div>
                 </div>
+                <div id="radio-occurrence-filters" class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="setRadioOccurrenceFilter('TODAS')" class="radio-occ-filter px-3 py-1.5 rounded-lg text-[11px] font-bold border bg-samu-orange text-white border-samu-orange">TODAS</button>
+                    <button type="button" onclick="setRadioOccurrenceFilter('AGUARDANDO_DESPACHO')" class="radio-occ-filter px-3 py-1.5 rounded-lg text-[11px] font-bold border bg-[#070d18] text-slate-300 border-slate-800">AGUARDANDO DESPACHO</button>
+                    <button type="button" onclick="setRadioOccurrenceFilter('EM_MISSAO')" class="radio-occ-filter px-3 py-1.5 rounded-lg text-[11px] font-bold border bg-[#070d18] text-slate-300 border-slate-800">EM MISSÃO</button>
+                </div>
                 <div id="radio-occurrences-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
             </div>
 
@@ -975,7 +980,29 @@
             const logradouro = toUpperOps(o.logradouro || o.endereco || ''), bairro = toUpperOps(o.bairro || ''), referencia = toUpperOps(o.referencia || '');
             return Object.assign({}, o, { id: String(o.id || `SAMU-${Date.now()}`), createdAt: Number(o.createdAt || Date.now()), updatedAt: Number(o.updatedAt || o.createdAt || Date.now()), telefone: String(o.telefone || ''), solicitante: toUpperOps(o.solicitante || ''), nome: toUpperOps(o.nome || 'NÃO INFORMADO'), idade: toUpperOps(o.idade || 'NÃO INF.'), sexo: toUpperOps(o.sexo || 'I'), municipio: String(o.municipio || 'Sousa'), origem: String(o.origem || 'Domicílio'), logradouro, bairro, referencia, endereco: toUpperOps(o.endereco || `${logradouro}${bairro ? ` • ${bairro}` : ''}`), motivo: String(o.motivo || 'Clínico'), queixa: toUpperOps(o.queixa || ''), stage: String(o.stage || 'AGUARDANDO_MEDICO'), viaturaIds: vIds, viaturaId: o.viaturaId || vIds[0] || null, supportAgencies: Array.isArray(o.supportAgencies) ? o.supportAgencies : [], clinicalNotes: Array.isArray(o.clinicalNotes) ? o.clinicalNotes : [], dispatchHistory: Array.isArray(o.dispatchHistory) ? o.dispatchHistory : [], regChangedAfterDispatch: Boolean(o.regChangedAfterDispatch), regChangedSummary: toUpperOps(o.regChangedSummary || '') });
         }
-        function mergeOccurrencesWithLocal(serverList, localList) { const map = new Map(); (localList || []).forEach(o => { const n = normalizeOccurrence(o); map.set(n.id, n); }); (serverList || []).forEach(o => { const s = normalizeOccurrence(o), existing = map.get(s.id); if (!existing || Number(s.updatedAt || 0) >= Number(existing.updatedAt || 0)) map.set(s.id, s); }); return Array.from(map.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0)); }
+        function mergeFleetWithLocal(serverList, localList) {
+            const map = new Map();
+            (localList || []).forEach(v => { const n = normalizeFleetItem(v); map.set(n.id, n); });
+            (serverList || []).forEach(v => {
+                const s = normalizeFleetItem(v), existing = map.get(s.id);
+                const serverStamp = Number(s.statusChangedAt || 0);
+                const localStamp = Number(existing?.statusChangedAt || 0);
+                // Em caso de empate, mantém o estado local para evitar alternância visual
+                // causada por snapshots atrasados ou sem carimbo de alteração.
+                if (!existing || serverStamp > localStamp) map.set(s.id, s);
+            });
+            return Array.from(map.values());
+        }
+        function mergeOccurrencesWithLocal(serverList, localList) {
+            const map = new Map();
+            (localList || []).forEach(o => { const n = normalizeOccurrence(o); map.set(n.id, n); });
+            (serverList || []).forEach(o => {
+                const s = normalizeOccurrence(o), existing = map.get(s.id);
+                // Snapshot só substitui o registro local quando for comprovadamente mais novo.
+                if (!existing || Number(s.updatedAt || 0) > Number(existing.updatedAt || 0)) map.set(s.id, s);
+            });
+            return Array.from(map.values()).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        }
         function extractSolicitante(occ) { return toUpperOps(occ?.solicitante || occ?.nomeSolicitante || ''); }
         function formatFullAddress(occ) { const parts = [occ?.logradouro || occ?.endereco || '', occ?.bairro || ''].filter(Boolean); return parts.length ? parts.join(' • ') : 'Endereço não informado'; }
         function buildGoogleMapsUrl(occ) { const q = [occ?.logradouro || occ?.endereco || '', occ?.bairro || '', occ?.municipio || '', 'Paraíba', 'Brasil'].filter(Boolean).join(', '); return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`; }
@@ -1028,7 +1055,7 @@
         let users = loadStorageArray(STORAGE_KEYS.USERS, DEFAULT_USERS).map(normalizeUser), fleet = loadStorageArray(STORAGE_KEYS.FLEET, DEFAULT_FLEET).map(normalizeFleetItem), occurrences = loadStorageArray(STORAGE_KEYS.OCCURRENCES, []).map(normalizeOccurrence), municipalities = loadStorageArray(STORAGE_KEYS.MUNICIPALITIES, DEFAULT_MUNICIPALITIES), cids = loadStorageArray(STORAGE_KEYS.CIDS, DEFAULT_CIDS), destinations = loadStorageArray(STORAGE_KEYS.DESTINATIONS, DEFAULT_DESTINATIONS);
         let riskRules = loadStorageArray(STORAGE_KEYS.RISK_RULES, DEFAULT_RISK_RULES);
         let currentOperator = (() => { try { const raw = localStorage.getItem(STORAGE_KEYS.OPERATOR); if (!raw) return null; const u = normalizeUser(JSON.parse(raw)); return u.active ? u : null; } catch (_) { return null; } })();
-        let selectedMedicoOccId = null, medicoEditingOccId = null, medicoTrackingFilter = 'TODOS', fleetStatusFilter = 'TODOS', activeDispatchOccId = null, activeDispatchIsSupport = false, activeRadioDetailOccId = null, pendingSupportOccId = null, pendingCancelOccId = null, pendingFleetStatusContext = null, redirectContext = null, cancelVehicleContext = null, pendingConfirmCallback = null, deferredInstallPrompt = null, audioEnabled = true, audioCtx = null, isSyncing = false, pendingMutationCount = 0;
+        let selectedMedicoOccId = null, medicoEditingOccId = null, medicoTrackingFilter = 'TODOS', radioOccurrenceFilter = 'TODAS', fleetStatusFilter = 'TODOS', activeDispatchOccId = null, activeDispatchIsSupport = false, activeRadioDetailOccId = null, pendingSupportOccId = null, pendingCancelOccId = null, pendingFleetStatusContext = null, redirectContext = null, cancelVehicleContext = null, pendingConfirmCallback = null, deferredInstallPrompt = null, audioEnabled = true, audioCtx = null, isSyncing = false, pendingMutationCount = 0;
         const busyVehicles = new Set();
 
         function applyThemeClass(theme) {
@@ -1125,7 +1152,7 @@
         function applyServerSnapshot(data) {
             if (!data || data.ok === false) return;
             if (Array.isArray(data.users) && data.users.length > 0) { users = data.users.map(normalizeUser); localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users)); }
-            if (Array.isArray(data.fleet) && data.fleet.length > 0) { fleet = data.fleet.map(normalizeFleetItem); localStorage.setItem(STORAGE_KEYS.FLEET, JSON.stringify(fleet)); }
+            if (Array.isArray(data.fleet)) { fleet = mergeFleetWithLocal(data.fleet, fleet); localStorage.setItem(STORAGE_KEYS.FLEET, JSON.stringify(fleet)); }
             if (Array.isArray(data.occurrences)) { occurrences = mergeOccurrencesWithLocal(data.occurrences, occurrences); localStorage.setItem(STORAGE_KEYS.OCCURRENCES, JSON.stringify(occurrences)); }
             if (Array.isArray(data.municipalities) && data.municipalities.length > 0) { municipalities = data.municipalities; localStorage.setItem(STORAGE_KEYS.MUNICIPALITIES, JSON.stringify(municipalities)); }
             if (Array.isArray(data.cids) && data.cids.length > 0) { cids = data.cids; localStorage.setItem(STORAGE_KEYS.CIDS, JSON.stringify(cids)); }
@@ -1321,11 +1348,20 @@
             if (regulatedOcc) await postToServer({ action: 'SAVE_OCCURRENCE', actor, occurrence: regulatedOcc });
         }
 
+        function setRadioOccurrenceFilter(status) {
+            radioOccurrenceFilter = status;
+            document.querySelectorAll('.radio-occ-filter').forEach(btn => {
+                const selected = btn.getAttribute('onclick')?.includes(`'${status}'`);
+                btn.className = `radio-occ-filter px-3 py-1.5 rounded-lg text-[11px] font-bold border ${selected ? 'bg-samu-orange text-white border-samu-orange' : 'bg-[#070d18] text-slate-300 border-slate-800'}`;
+            });
+            renderRadioView();
+        }
         function setFleetStatusFilter(status) { fleetStatusFilter = status; renderFleetGrid(); }
         function renderRadioView() {
-            const activeOccs = occurrences.filter(o => o.stage === 'AGUARDANDO_DESPACHO' || o.stage === 'EM_MISSAO');
-            document.getElementById('radio-pending-count').textContent = activeOccs.filter(o => o.stage === 'AGUARDANDO_DESPACHO').length;
-            document.getElementById('radio-mission-count').textContent = activeOccs.filter(o => o.stage === 'EM_MISSAO').length;
+            const allActiveOccs = occurrences.filter(o => o.stage === 'AGUARDANDO_DESPACHO' || o.stage === 'EM_MISSAO');
+            const activeOccs = radioOccurrenceFilter === 'TODAS' ? allActiveOccs : allActiveOccs.filter(o => o.stage === radioOccurrenceFilter);
+            document.getElementById('radio-pending-count').textContent = allActiveOccs.filter(o => o.stage === 'AGUARDANDO_DESPACHO').length;
+            document.getElementById('radio-mission-count').textContent = allActiveOccs.filter(o => o.stage === 'EM_MISSAO').length;
             document.getElementById('radio-occurrences-grid').innerHTML = activeOccs.length === 0 ? '<div class="col-span-full text-center py-10 text-xs text-slate-500">Nenhuma ocorrência aguardando despacho ou em missão.</div>' : activeOccs.map(occ => {
                 const vIds = Array.isArray(occ.viaturaIds) ? occ.viaturaIds : (occ.viaturaId ? [occ.viaturaId] : []), linkedVehicles = fleet.filter(v => v.active && (v.currentOccId === occ.id || vIds.includes(v.id))), hasVehicles = linkedVehicles.length > 0, solText = extractSolicitante(occ) || 'NÃO INFORMADO', contactButtons = buildContactActionsHtml(occ.telefone, solText), supportList = Array.isArray(occ.supportAgencies) ? occ.supportAgencies : [], mapsUrl = buildGoogleMapsUrl(occ);
                 const regAlertHtml = occ.regChangedAfterDispatch ? `<div class="mt-2 p-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-[10px] text-amber-200 flex items-start justify-between gap-2"><div class="min-w-0"><span class="font-extrabold text-amber-300"><i class="fa-solid fa-triangle-exclamation mr-1"></i>REGULAÇÃO ALTERADA:</span> ${escapeHtml(occ.regChangedSummary || 'VERIFICAR CONDUTA')}</div><button type="button" onclick="acknowledgeRadioRegChange('${escapeHtml(occ.id)}')" class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-200 font-bold shrink-0">OK</button></div>` : '';
