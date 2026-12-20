@@ -1,0 +1,25 @@
+{
+  "name": "Central de Regulação SAMU Regional Sousa-PB",
+  "short_name": "SAMU 192 Sousa",
+  "description": "Sistema de Registro de Ocorrências e Regulação Médica - Padrão e-SUS SAMU 192 / DATASUS",
+  "start_url": "/CRU_SAMU_SOUSA/",
+  "scope": "/CRU_SAMU_SOUSA/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "/CRU_SAMU_SOUSA/icon-samu.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/CRU_SAMU_SOUSA/icon-samu.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
