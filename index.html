@@ -1039,13 +1039,46 @@
         }
         function toggleThemeMode() { const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark'; localStorage.setItem(STORAGE_KEYS.THEME, next); applyThemeClass(next); }
         function hydrateEmblems() {
-            const tpl = document.getElementById('samu-emblem-template'); if (!tpl) return;
-            document.querySelectorAll('[data-emblem-slot]').forEach(slot => {
-                const size = Number(slot.getAttribute('data-size') || 64), frag = tpl.content.cloneNode(true), svg = frag.querySelector('svg');
-                if (svg) { svg.setAttribute('width', String(size)); svg.setAttribute('height', String(size)); svg.style.width = `${size}px`; svg.style.height = `${size}px`; }
-                slot.innerHTML = ''; slot.appendChild(frag);
-            });
-        }
+    const logoSources = ['./icon-samu.png', './icon-512.png'];
+    const tpl = document.getElementById('samu-emblem-template');
+
+    document.querySelectorAll('[data-emblem-slot]').forEach((slot) => {
+        const size = Number(slot.getAttribute('data-size') || 64);
+        slot.innerHTML = '';
+
+        const img = document.createElement('img');
+        let attempt = 0;
+
+        img.alt = 'Brasão SAMU 192';
+        img.width = size;
+        img.height = size;
+        img.style.width = `${size}px`;
+        img.style.height = `${size}px`;
+        img.className = 'rounded-full shrink-0 object-cover shadow-lg';
+
+        img.onerror = () => {
+            attempt += 1;
+            if (attempt < logoSources.length) {
+                img.src = logoSources[attempt];
+                return;
+            }
+            if (!tpl) return;
+            const frag = tpl.content.cloneNode(true);
+            const svg = frag.querySelector('svg');
+            if (svg) {
+                svg.setAttribute('width', String(size));
+                svg.setAttribute('height', String(size));
+                svg.style.width = `${size}px`;
+                svg.style.height = `${size}px`;
+            }
+            slot.innerHTML = '';
+            slot.appendChild(frag);
+        };
+
+        img.src = logoSources[0];
+        slot.appendChild(img);
+    });
+}
         function updatePwaInstallButtons() { const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true; document.querySelectorAll('.btn-install-app').forEach(btn => { btn.classList.toggle('hidden', isStandalone); }); }
         async function handleInstallPwaClick() {
             if (deferredInstallPrompt) { deferredInstallPrompt.prompt(); const choice = await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; updatePwaInstallButtons(); if (choice && choice.outcome === 'accepted') showToast('APP Instalado', 'Atalho adicionado.', 'green'); return; }
