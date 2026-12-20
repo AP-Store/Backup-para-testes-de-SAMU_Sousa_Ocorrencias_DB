@@ -450,7 +450,7 @@
     <div id="confirm-modal" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm items-center justify-center p-4"><div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"><h3 id="confirm-modal-title" class="text-sm font-extrabold text-white">Confirmar</h3><p id="confirm-modal-message" class="text-xs text-slate-300 leading-relaxed"></p><div class="flex justify-end gap-2"><button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">Cancelar</button><button id="confirm-modal-action-btn" type="button" class="px-5 py-2 rounded-xl bg-samu-orange text-xs font-extrabold text-white">Confirmar</button></div></div></div>
 
     <script>
-        const URL_WEBAPP_EXEC = '';
+        const URL_WEBAPP_EXEC = 'https://script.google.com/macros/s/AKfycby7EdEaL6ycTa9IlSel4AsefseEwSYfy6BVHEh83XGBMoPtFgfufEmPiDtgX4F-3o5J/exec';
         const PWA_BASE_PATH = (() => { const p = window.location.pathname || '/'; if (p.endsWith('/')) return p; const idx = p.lastIndexOf('/'); return idx >= 0 ? p.slice(0, idx + 1) : '/'; })();
         const STORAGE_KEYS = { OPERATOR: 'samu_sousa_op_v2', USERS: 'samu_sousa_users_v2', FLEET: 'samu_sousa_fleet_v2', OCCURRENCES: 'samu_sousa_occ_v2', MUNICIPALITIES: 'samu_sousa_mun_v2', CIDS: 'samu_sousa_cid_v2', DESTINATIONS: 'samu_sousa_dest_v2', THEME: 'samu_sousa_theme_v1' };
         const FLEET_MANUAL_STATUSES = ['Disponível na Base', 'Baixada', 'Indisponível', 'Em Desinfecção'];
